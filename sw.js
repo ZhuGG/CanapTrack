@@ -1,7 +1,27 @@
-const CACHE='moko-pocket-c84fc02bca20';
-const FILES=["./","index.html","manifest.webmanifest","icon.svg","icon-192.png","icon-512.png","icon-maskable-512.png","assets/index-DDi_HGOO.js","assets/index-DfxL7zqH.css","assets/character.glb","assets/nature/tree_detailed.glb","assets/nature/tree_oak.glb","assets/nature/tree_small.glb","assets/nature/mushroom_redGroup.glb","assets/nature/flower_yellowC.glb","assets/nature/flower_purpleA.glb","assets/nature/grass_large.glb","assets/nature/rock_smallA.glb","assets/nature/plant_bush.glb","assets/animals/Fox.glb","assets/animals/Deer.glb","assets/animals/Stag.glb"];
-self.addEventListener('install',event=>{event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(FILES.map(f=>new URL(f,self.registration.scope).href))).then(()=>self.skipWaiting()));});
-self.addEventListener('activate',event=>{event.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith('moko-pocket-')&&k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim()));});
-self.addEventListener('fetch',event=>{const request=event.request,url=new URL(request.url);if(request.method!=='GET'||url.origin!==self.location.origin||!url.href.startsWith(self.registration.scope))return;
-if(request.mode==='navigate'){event.respondWith(fetch(request).catch(()=>caches.open(CACHE).then(cache=>cache.match(new URL('index.html',self.registration.scope).href))));return;}
-event.respondWith(caches.open(CACHE).then(async cache=>{const cached=await cache.match(request);if(cached)return cached;return fetch(request);}));});
+const cacheName='canaptrack-1829dcc7e2bfee81',entries=["./","./style.css","./banques.js","./atelier.js","./canaptrack-192.png","./canaptrack-512.png","./manifest.webmanifest","./index.html"];
+ self.addEventListener('install',e=>e.waitUntil((async()=>{
+  const cache=await caches.open(cacheName);
+  for(const name of entries){
+   const url=new URL(name,self.registration.scope).href;
+   let lastError;
+   for(let i=0;i<2;i++){
+    try{
+     const res=await fetch(url,{cache:'no-store'});
+     if(!res.ok)throw Error('Chargement impossible '+name);
+     const data=await res.arrayBuffer();
+     if(name==='./banques.js'&&data.byteLength!==17958737)throw Error('Banque incomplète');
+     await cache.put(url,new Response(data,{headers:{'Content-Type':res.headers.get('Content-Type')}}));
+     lastError=null;break;
+    }catch(error){lastError=error}
+   }
+   if(lastError)throw lastError;
+  }
+ })()));
+ self.addEventListener('activate',e=>e.waitUntil((async()=>{
+  for(const key of await caches.keys())if(key!==cacheName&&key.startsWith('canaptrack-'))await caches.delete(key);
+  await self.clients.claim();
+ })()));
+ self.addEventListener('fetch',e=>{
+  if(e.request.method!=='GET'||!entries.some(name=>new URL(name,self.registration.scope).href===e.request.url))return;
+  e.respondWith(caches.open(cacheName).then(async cache=>(await cache.match(e.request))||fetch(e.request)));
+ });
